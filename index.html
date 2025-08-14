@@ -1,0 +1,357 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Avaliação - Marcar X Geral</title>
+<style>
+/* ==============================
+   ÁREA DE CSS PARA O ALUNO
+   - Mantendo tema clean e moderno: fundo gradiente suave, fontes Poppins e Montserrat.
+   - Mantendo id e classes originais, apenas estilizando.
+   - Ajustando visual para destacar mensagem final com explicações.
+================================= */
+body {
+  font-family: 'Poppins', Arial, sans-serif;
+  max-width: 900px;
+  margin: 20px auto;
+  background: linear-gradient(135deg, #f0f4f8, #d9e2ec);
+  color: #333;
+  padding: 25px;
+  border-radius: 12px;
+}
+
+h1 {
+  text-align: center;
+  color: #2c3e50;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 2.8em;
+  margin-bottom: 20px;
+  text-shadow: 0 0 5px rgba(0, 0, 0, 0.1);
+}
+
+#info-aluno {
+  text-align: center;
+  font-size: 1.3em;
+  color: #2c3e50;
+  font-family: 'Poppins', sans-serif;
+  margin-bottom: 25px;
+  background: rgba(255, 255, 255, 0.5);
+  padding: 10px;
+  border-radius: 8px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+}
+
+.pergunta {
+  border: 2px solid #3498db;
+  padding: 20px;
+  border-radius: 12px;
+  margin-bottom: 25px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+  transition: transform 0.3s, box-shadow 0.3s;
+}
+
+.pergunta:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 6px 15px rgba(0, 0, 0, 0.2);
+}
+
+.alternativa {
+  margin-left: 30px;
+  margin-bottom: 12px;
+  color: #333;
+  font-size: 1.2em;
+  font-family: 'Poppins', sans-serif;
+}
+
+.alternativa label {
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.alternativa label:hover {
+  color: #3498db;
+}
+
+.alternativa input[type="radio"] {
+  accent-color: #3498db;
+  transform: scale(1.2);
+  margin-right: 10px;
+}
+
+button {
+  padding: 15px 25px;
+  font-size: 1.3em;
+  cursor: pointer;
+  background: #3498db;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  display: block;
+  margin: 25px auto;
+  font-family: 'Montserrat', sans-serif;
+  transition: background 0.3s, transform 0.3s;
+}
+
+button:hover {
+  background: #2980b9;
+  transform: scale(1.05);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+}
+
+/* Estilo para a mensagem final com explicações */
+#resultado {
+  margin-top: 20px;
+  padding: 20px;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 10px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+  font-size: 1.1em;
+  line-height: 1.5;
+}
+
+#resultado h2 {
+  color: #2c3e50;
+  font-family: 'Montserrat', sans-serif;
+  margin-bottom: 15px;
+}
+
+#resultado .erro {
+  color: #c0392b;
+  margin-top: 10px;
+}
+
+#resultado .correta {
+  color: #27ae60;
+  font-weight: bold;
+}
+
+/* Importando fontes Poppins e Montserrat para um visual moderno */
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&family=Poppins:wght@400;600&display=swap');
+</style>
+</head>
+<body>
+
+<!-- Exibindo nome e número de chamada -->
+<div id="info-aluno">Aluno: Felipe José Delamura Jarenko | Número de Chamada: 08</div>
+
+<h1>Avaliação - Marcar X Geral</h1>
+
+<!-- Container onde as perguntas e alternativas serão inseridas -->
+<div id="avaliacao"></div>
+
+<!-- Botão para enviar a avaliação -->
+<button onclick="enviarAvaliacao()">Enviar Avaliação</button>
+
+<!-- Container para exibir o resultado -->
+<div id="resultado"></div>
+
+<script>
+// ==============================
+// LISTA DE PERGUNTAS E ALTERNATIVAS
+// Estrutura: cada pergunta é um objeto com:
+// - texto: enunciado da pergunta
+// - alternativas: array de objetos { texto: "Resposta", correta: true/false }
+// - explicacao: texto explicando a resposta correta
+// - Mantendo perguntas de conhecimento geral (geografia, matemática, tecnologia, história, biologia)
+// ==============================
+const perguntas = [
+  {
+    texto: "Qual é a capital da França?",
+    alternativas: [
+      { texto: "Paris", correta: true },
+      { texto: "Londres", correta: false },
+      { texto: "Madri", correta: false },
+      { texto: "Roma", correta: false }
+    ],
+    explicacao: "Paris é a capital da França, conhecida por sua história, cultura e pontos turísticos como a Torre Eiffel."
+  },
+  {
+    texto: "Quanto é 7 × 8?",
+    alternativas: [
+      { texto: "54", correta: false },
+      { texto: "56", correta: true },
+      { texto: "48", correta: false },
+      { texto: "64", correta: false }
+    ],
+    explicacao: "7 × 8 = 56. A multiplicação pode ser verificada somando 7 oito vezes ou 8 sete vezes."
+  },
+  {
+    texto: "Qual linguagem é usada para criar a estrutura de páginas web?",
+    alternativas: [
+      { texto: "CSS", correta: false },
+      { texto: "JavaScript", correta: false },
+      { texto: "HTML", correta: true },
+      { texto: "Python", correta: false }
+    ],
+    explicacao: "HTML (HyperText Markup Language) é usado para estruturar conteúdo na web, definindo elementos como cabeçalhos, parágrafos e links."
+  },
+  {
+    texto: "Quem pintou a Mona Lisa?",
+    alternativas: [
+      { texto: "Vincent van Gogh", correta: false },
+      { texto: "Leonardo da Vinci", correta: true },
+      { texto: "Pablo Picasso", correta: false },
+      { texto: "Claude Monet", correta: false }
+    ],
+    explicacao: "Leonardo da Vinci pintou a Mona Lisa, uma obra-prima do Renascimento, famosa por seu sorriso enigmático."
+  },
+  {
+    texto: "Qual é o maior mamífero do planeta?",
+    alternativas: [
+      { texto: "Elefante", correta: false },
+      { texto: "Baleia-azul", correta: true },
+      { texto: "Girafa", correta: false },
+      { texto: "Rinoceronte", correta: false }
+    ],
+    explicacao: "A baleia-azul (Balaenoptera musculus) é o maior mamífero do planeta, podendo atingir até 30 metros de comprimento."
+  }
+];
+
+// ==============================
+// FUNÇÃO: mostraPergunta
+// - Recebe o índice da pergunta
+// - Cria e insere o enunciado no DOM
+// - Mantida a lógica original
+// ==============================
+function mostraPergunta(indice) {
+  const pergunta = perguntas[indice]; // pega a pergunta pelo índice
+  const divPergunta = document.createElement("div");
+  divPergunta.className = "pergunta";
+  divPergunta.innerHTML = `<p><strong>${indice + 1}.</strong> ${pergunta.texto}</p>`;
+
+  // Chama a função que cria as alternativas
+  mostraAlternativas(divPergunta, indice);
+
+  // Adiciona a pergunta ao container
+  document.getElementById("avaliacao").appendChild(divPergunta);
+}
+
+// ==============================
+// FUNÇÃO: mostraAlternativas
+// - Recebe o elemento da pergunta e o índice
+// - Cria inputs tipo "radio" para cada alternativa
+// - Mantida a lógica original
+// ==============================
+function mostraAlternativas(containerPergunta, indicePergunta) {
+  const alternativas = perguntas[indicePergunta].alternativas;
+
+  alternativas.forEach((alt, i) => {
+    const idAlternativa = `p${indicePergunta}_a${i}`;
+
+    // Cria o HTML da alternativa
+    const divAlt = document.createElement("div");
+    divAlt.className = "alternativa";
+    divAlt.innerHTML = `
+      <label>
+        <input type="radio" name="pergunta${indicePergunta}" value="${alt.texto}" id="${idAlternativa}">
+        ${alt.texto}
+      </label>
+    `;
+
+    // Adiciona a alternativa no container da pergunta
+    containerPergunta.appendChild(divAlt);
+  });
+}
+
+// ==============================
+// FUNÇÃO: enviarAvaliacao
+// - Coleta as respostas marcadas, calcula a pontuação e exibe resultado com explicações
+// - Atualizada para mostrar pontuação e explicações detalhadas para respostas erradas
+// ==============================
+function enviarAvaliacao() {
+  let pontuacao = 0;
+  let respostas = [];
+  let explicacoes = [];
+
+  perguntas.forEach((pergunta, indice) => {
+    const selecionada = document.querySelector(`input[name="pergunta${indice}"]:checked`);
+    const correta = pergunta.alternativas.find(alt => alt.correta).texto;
+    
+    if (selecionada) {
+      respostas.push(`${indice + 1}. ${selecionada.value}`);
+      // Verifica se a resposta selecionada é correta
+      if (selecionada.value === correta) {
+        pontuacao++;
+      } else {
+        // Adiciona explicação para resposta errada
+        explicacoes.push(`<p class="erro">Pergunta ${indice + 1}: Você respondeu "${selecionada.value}". <span class="correta">Resposta correta: ${correta}</span>. ${pergunta.explicacao}</p>`);
+      }
+    } else {
+      respostas.push(`${indice + 1}. (sem resposta)`);
+      // Adiciona explicação se não respondeu
+      explicacoes.push(`<p class="erro">Pergunta ${indice + 1}: Você não respondeu. <span class="correta">Resposta correta: ${correta}</span>. ${pergunta.explicacao}</p>`);
+    }
+  });
+
+  // Calcula a porcentagem
+  const porcentagem = (pontuacao / perguntas.length) * 100;
+  let mensagem;
+  if (porcentagem === 100) {
+    mensagem = `<h2>🎉 Parabéns, Felipe!</h2><p>Você acertou TODAS as ${perguntas.length} perguntas! Um verdadeiro mestre do conhecimento geral! 🏆</p>`;
+  } else if (porcentagem >= 60) {
+    mensagem = `<h2>👏 Ótimo trabalho, Felipe!</h2><p>Você acertou ${pontuacao} de ${perguntas.length} perguntas (${porcentagem.toFixed(0)}%). Continue brilhando! 📚</p>`;
+  } else {
+    mensagem = `<h2>📝 Não desista, Felipe!</h2><p>Você acertou ${pontuacao} de ${perguntas.length} perguntas (${porcentagem.toFixed(0)}%). Veja as explicações abaixo e tente novamente! 🔍</p>`;
+  }
+
+  // Exibe resultado no DOM
+  const resultadoDiv = document.getElementById("resultado");
+  resultadoDiv.innerHTML = `
+    ${mensagem}
+    <p><strong>Suas respostas:</strong></p>
+    <p>${respostas.join("<br>")}</p>
+    ${explicacoes.length > 0 ? '<p><strong>Explicações para respostas erradas ou não respondidas:</strong></p>' + explicacoes.join("") : ""}
+  `;
+}
+
+// ==============================
+// INICIALIZAÇÃO
+// - Chama mostraPergunta() para cada pergunta do array
+// - Mantida a lógica original
+// ==============================
+perguntas.forEach((_, indice) => {
+  mostraPergunta(indice);
+});
+</script>
+</body>
+</html>
